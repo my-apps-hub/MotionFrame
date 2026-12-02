@@ -1,0 +1,6 @@
+{
+  "name": "MotionFrame",
+  "description": "Pro motion graphics and kinetic typography editor with Arabic RTL shaping, linked text layouts, 2.5D perspective, destruction & cinematic FX, deterministic camera/layer shake, 180-degree motion blur PNG sequence export, and After Effects ExtendScript (.jsx).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
