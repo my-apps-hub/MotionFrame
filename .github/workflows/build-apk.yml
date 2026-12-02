@@ -1,0 +1,57 @@
+name: Build MotionFrame APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies & Build Web App
+        run: |
+          npm install
+          npm run build
+
+      - name: Wrap with Capacitor Android
+        run: |
+          WEB_DIR="dist"
+          if [ -d "build" ] && [ ! -d "dist" ]; then
+            WEB_DIR="build"
+          fi
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
+            npx cap init "MotionFrame" "com.motionframe.studio" --web-dir="$WEB_DIR"
+          fi
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload MotionFrame APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotionFrame-APK
+          path: android/app/build/outputs/apk/debug/*.apk
