@@ -1,70 +1,60 @@
-name: Build MotionFrame APK
+name: Build MotionFrame Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 jobs:
-  build:
+  build-apk:
+    name: Build Debug APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Locate project & Build Web App
-        id: build_web
-        run: |
-          PKG_PATH=$(find . -maxdepth 3 -name "package.json" -not -path "*/node_modules/*" | head -n 1)
-          if [ -z "$PKG_PATH" ]; then
-            echo "❌ Error: No package.json found! Push or upload the MotionFrame app files first."
-            exit 1
-          fi
-          APP_DIR=$(dirname "$PKG_PATH")
-          echo "APP_DIR=$APP_DIR" >> $GITHUB_OUTPUT
-          echo "Found project in: $APP_DIR"
-          cd "$APP_DIR"
-          npm install
-          npm run build
-
-      - name: Wrap with Capacitor Android
-        working-directory: ${{ steps.build_web.outputs.APP_DIR }}
-        env:
-          CI: true
-        run: |
-          WEB_DIR="dist"
-          if [ -d "build" ] && [ ! -d "dist" ]; then
-            WEB_DIR="build"
-          fi
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          if [ ! -f "capacitor.config.json" ] && [ ! -f "capacitor.config.ts" ]; then
-            npx cap init "MotionFrame" "com.motionframe.studio" --web-dir="$WEB_DIR"
-          fi
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
-          npx cap sync android
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '21'
-          distribution: 'temurin'
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+
+      - name: Prepare debug signing keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 --decode debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
       - name: Build Debug APK
-        working-directory: ${{ steps.build_web.outputs.APP_DIR }}/android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+        run: gradle assembleDebug --stacktrace
 
-      - name: Upload MotionFrame APK
+      - name: Upload MotionFrame-APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: MotionFrame-APK
-          path: ${{ steps.build_web.outputs.APP_DIR }}/android/app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
